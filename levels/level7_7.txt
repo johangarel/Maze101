@@ -3,15 +3,15 @@
    W          W5        W   
    W     WWW +W         W   
    I    WW WWWWWWWWWWW  J   
-   W  THVVVVVVVVVVVVHT  W   
+   W  TH T          HT  W   
    W  TH WWWWWWWWWHHHT  W   
 WWWW  TH   VV W  HHVHT99WWWW
       TH  VVV T HHVVHT      
-4     TH VVHH  HHVV HT     !
+4 @   TH VVHH  HHVV HT     !
       THVVHH T VVV  HT      
 WWWW  THVHH  W VV   HT  WWWW
    W  THHHWWWWWWWWW HT  W   
-   F  THVVVVVVVVVVVVHT  W  8
+   F  TH          T HT  W  8
    WWWWWWWWWWWWW WWW    W   
    W+     6W   WWW   L  W   
 #  W   E   W7           W  #

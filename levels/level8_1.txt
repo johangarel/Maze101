@@ -1,0 +1,22 @@
+%%%%%     %%%%%%%
+n%%%        %%%%n
+nn      S      nn
+nn              n
+n       n        
+        n        
+   nn  nnn  nn   
+   nnn nnn nnn  n
+    nnn%%%nnn   n
+     n%%%%%n     
+   nn%%%%%%%nn   
+ nnnn%%%P%%%nnnn 
+   nn%%%%%%%nn   
+     n%%%%%n    n
+n   nnn%%%nnn   n
+n  nnn nnn nnn   
+   nn  nnn  nn   
+        n      nn
+        n   WWWWW
+n%          AB  W
+nnn%    S  %WWWSW
+nnnn      n%nnWWW

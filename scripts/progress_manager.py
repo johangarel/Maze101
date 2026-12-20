@@ -14,6 +14,7 @@ def _default_save() -> dict:
         "music_vol": DEFAULT_MUSIC_VOL,
         "sfx_vol": DEFAULT_SFX_VOL,
         "fps": FPS,
+        "debug_mode": False,
         "keys": {
             "up": pygame.K_z,
             "down": pygame.K_s,
@@ -58,6 +59,7 @@ class ProgressManager:
         self.music_on: bool = self._data["music"]
         self.music_vol : float = self._data["music_vol"]
         self.sfx_vol : float = self._data["sfx_vol"]
+        self.debug_mode: bool = self._data.get("debug_mode", False)
         self.keys: dict = self._data.get("keys", _default_save()["keys"])
 
         self.level_time: list = [None] * nb_levels
@@ -125,10 +127,12 @@ class ProgressManager:
         self._data["music"] = music_on
         save_game(self._data)
     
-    def save_settings(self, new_keys: dict, fps, music_vol, sfx_vol):
+    def save_settings(self, new_keys: dict, fps, music_vol, sfx_vol, debug_mode: bool):
         self.keys = new_keys
+        self.debug_mode = debug_mode
         self._data["keys"] = new_keys
         self._data["fps"] = fps
         self._data["music_vol"] = music_vol
         self._data["sfx_vol"] = sfx_vol
+        self._data["debug_mode"] = debug_mode
         save_game(self._data)

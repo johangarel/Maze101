@@ -16,6 +16,9 @@ PLAYER_SPEED = 400
 PLAYER_WIDTH = 25
 PLAYER_DEFAULT_POS = (WIDTH // 2 - PLAYER_WIDTH // 2, HEIGHT - 50)
 PLAYER_HEALTH = 100
+ICE_ACCELERATION = 1000
+ICE_FRICTION = 240
+SNOW_SPEED_MULTIPLIER = 0.6
 
 ENEMY_SPEED_PATROL = 150
 ENEMY_SPEED_CHASE = 400
@@ -43,8 +46,8 @@ FADE_SPEED = {
     "fast":50
 }
 
-GAME_NAME = "MAZE 101"
-GAME_VERSION = "v0.5"
+GAME_NAME = "Maze 101"
+GAME_VERSION = "v0.6"
 START_TEXT = "START"
 PLAY_TEXT = "PLAY"
 VICTORY_TEXT = "You win !"
@@ -58,25 +61,42 @@ RESET_TEXT = "Reset"
 TUTORIAL_FR_TEXT = [
     "Se déplacer : ZQSD",
     "Couper/Réactiver la musique : E",
-    "Revenir au menu principal : Echap",
+    "Pause / menu principal : Echap (en partie / en pause)",
+    "Reprendre : Espace (en pause)",
+    "Recommencer le niveau : R (en pause)",
     "Changer le niveau dans le menu : Q/D",
-    "Réinitialiser le labyrinthe : R"
 ]
 
 TUTORIAL_EN_TEXT = [
     "Move : ZQSD",
     "Mute/Unmute the music : E",
-    "Go back to the main menu : Escape",
+    "Pause / main menu : Escape (in game / while paused)",
+    "Resume : Space (while paused)",
+    "Restart level : R (while paused)",
     "Change level in menu : Q/D",
-    "Reset maze : R"
 ]
 
 KEY_COLORS = {
-    'a': (255, 50, 50),   
-    'b': (50, 255, 50),   
-    'c': (50, 50, 255),   
-    'd': (255, 255, 50),  
-    'e': (255, 50, 255)
+    'a': (255, 50, 50),
+    'b': (50, 255, 50),
+    'c': (50, 50, 255),
+    'd': (255, 255, 50),
+    'e': (255, 50, 255),
+    'f': (50, 220, 255),
+    'g': (255, 145, 40),
+    'h': (160, 80, 255),
+    'i': (255, 110, 170),
+    'j': (145, 255, 70),
+    'k': (50, 175, 115),
+    'l': (255, 195, 50),
+    'm': (70, 125, 255),
+    'n': (200, 110, 55),
+    'o': (255, 90, 75),
+    'p': (60, 220, 180),
+    'q': (190, 220, 60),
+    'r': (225, 75, 220),
+    's': (90, 190, 255),
+    't': (255, 155, 110),
 }
 
 DEFAULT_KEY_COLOR = (200, 200, 200)

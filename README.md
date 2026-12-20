@@ -21,10 +21,14 @@
 
 ##### **Features:**
 
-* 5 different mazes
+* 7 different mazes
 * Teleporters
 * Traps
 * Keyed doors
+* Various ennemies
+* Dynamic walls
+* Checkpoints that preserve level progress when the player dies
+* Ice, snow, and directional wind mechanics
 * Fog of war and light system
 * Sub map system
 * Timer and record time
@@ -45,13 +49,25 @@ Legend:
 
 `P` = Player Spawn
 
+`@` = Checkpoint
+
+`;` = Stationary torch (reveals a 100-pixel radius when fog of war is active)
+
 `T` = Trap
 
 `S` = Special teleporter (to load another map)
 
 `E` = Enemy
 
-Lowercase letter = Key
+`%` = Ice only (inertia while touching the tile)
+
+`$` = Ice and wall on the same tile
+
+`N` = Snow and wall
+
+`n` = Snow only (slows the player while a corner touches the tile)
+
+Lowercase letter except `n` = Key
 
 Other uppercase letter = Door (ex. Key `a` opens Door `A`)
 
@@ -82,6 +98,7 @@ Important fields:
   * `reward`: number of stars for completion
   * `tps`: teleporter mapping, using `null` for unused portals
   * `fow`: `true` or `false`
+  * `wind`: optional settings keyed by sub-map index; use `false` for no wind, or specify `direction` and `speed` (pixels per second) for enabled wind
   * `submap_routes`: optional routes between maps when using multiple files
 
 Example meta file:
@@ -93,6 +110,9 @@ Example meta file:
   "reward": 2,
   "tps": [1, 0, 5, 4, null, null],
   "fow": false,
+  "wind": {
+    "0": { "enabled": true, "direction": "right", "speed": 40 }
+  },
   "submap_routes": {
     "0": {
       "0": { "target_map": 1, "spawn_pos": [1, 1] }
@@ -133,10 +153,14 @@ Example meta file:
 
 ##### **Fonctionnalités :**
 
-* 5 labyrinthes différents
+* 7 labyrinthes différents
 * Téléporteurs
 * Pièges
 * Portes à clés
+* Ennemis variés
+* Murs dynamiques
+* Points de contrôle qui conservent la progression du niveau après une mort
+* Mécaniques de glace, neige et vent directionnel
 * Un système de sous-cartes
 * Un système fog of war et de lumière
 * Chronomètre et temps record
@@ -153,10 +177,16 @@ Légende :
 
 * `W` = Mur
 * `P` = Point d'apparition du joueur
+* `@` = Point de contrôle
+* `;` = Torche fixe (éclaire un rayon de 100 pixels quand le brouillard de guerre est actif)
 * `T` = Piège
 * `S` = Téléporteur spécial (charge une autre carte)
 * `E` = Ennemi
-* Lettre minuscule = Clé
+* `%` = Glace uniquement (inertie tant que le joueur touche la tuile)
+* `$` = Glace et mur sur la même case
+* `N` = Neige et mur sur la même case
+* `n` = Neige uniquement (ralentit le joueur quand un coin la touche)
+* Lettre minuscule sauf `n` = Clé
 * Autre lettre majuscule = Porte (ex. : la clé `a` ouvre la porte `A`)
 * Chiffre = Téléporteur
 * Espace = Rien
@@ -182,6 +212,7 @@ Champs importants :
   * `reward` : nombre d'étoiles obtenues
   * `tps` : configuration des téléporteurs, `null` pour les portails non utilisés
   * `fow` : `true` ou `false`
+  * `wind` : optionnel, paramètres par sous-carte; utilisez `false` sans vent, ou indiquez une direction (`left`, `right`, `up`, `down`) et une vitesse en pixels par seconde
   * `submap_routes` : optionnel, pour relier plusieurs cartes
 Exemple de fichier méta :
 
@@ -192,6 +223,9 @@ Exemple de fichier méta :
   "reward": 2,
   "tps": [1, 0, 5, 4, null, null],
   "fow": false,
+  "wind": {
+    "0": { "enabled": true, "direction": "right", "speed": 40 }
+  },
   "submap_routes": {
     "0": {
       "0": { "target_map": 1, "spawn_pos": [1, 1] }
@@ -204,15 +238,6 @@ Exemple de fichier méta :
 ```
 
 * Si le niveau utilise plusieurs fichiers de carte, ajoutez plusieurs noms dans `files` et configurez `submap_routes` dans le fichier méta.
-<<<<<<< HEAD
-=======
-
->>>>>>> 42ab79253f1f37c35de8f428b86c5f665f74734d
-
-
-
-
-&#x20;
 
 
 

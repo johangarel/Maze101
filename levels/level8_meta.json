@@ -1,0 +1,31 @@
+{
+  "name": "Storm Pass",
+  "color": [120, 200, 255],
+  "reward": 7,
+  "tps": [],
+  "fow": {"0": false, "1": false, "2": false, "3": true},
+  "shadow": [0, 0, 1, 2],
+  "enemies": [
+    [],
+    [],
+    []
+  ],
+  "wind": {
+    "1": { "enabled": true, "direction": "right", "speed": 30 },
+    "2": { "enabled": true, "direction": "up", "speed": 60 },
+    "3": { "enabled": true, "direction": "left", "speed": 90 }
+  },
+  "submap_routes": {
+    "0": {
+      "0": { "target_map": 1, "spawn_pos": [1, 1] },
+      "1": { "target_map": 2, "spawn_pos": [1, 1] },
+      "2": { "target_map": 3, "spawn_pos": [0, 19] }
+    },
+    "1": {
+      "0": { "target_map": 0, "spawn_pos": [8, 11] }
+    },
+    "2": {
+      "0": { "target_map": 0, "spawn_pos": [8, 11] }
+    }
+  }
+}

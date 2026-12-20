@@ -1,0 +1,12 @@
+{
+  "name": "heheheha",
+  "color": [0, 0, 0],
+  "reward": 0,
+  "tps": ["winpad",null],
+  "fow": {"0": false},
+  "shadow": 0,
+  "enemies": [
+    []
+  ],
+  "submap_routes": {}
+}

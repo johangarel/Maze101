@@ -1,5 +1,6 @@
 import pygame
 from .utils import get_path
+from .settings import TILE_SIZE
 
 class AssetsManager:
     """
@@ -30,7 +31,6 @@ class AssetsManager:
         """
         images = {
             "logo": "LOGO PROJECT 1.png",
-            "winpad": "_crown_new.png",
             "tp1": "_tp_new.png",
             "tp2": "_tp2_new.png",
             "tp3": "_tp3_new.png",
@@ -38,6 +38,8 @@ class AssetsManager:
             "music_off": "MUSIC OFF.png",
             "home": "THE HOUSE.png",
             "right_arrow": "_arrow_right.png",
+            "restart": "restart.png",
+            "arrow_2": "arrow2.png",
             "right_double_arrow": "_arrow_righter.png",
             "left_arrow": "_arrow_left.png",
             "left_double_arrow": "_arrow_lefter.png",
@@ -48,8 +50,10 @@ class AssetsManager:
             "star": "STAR.png",
             "completed": "YES.png",
             "torch": "Light.png",
+            "real_torch": "real_torch.png",
             "settings":"settings.png",
             "player":"player.png",
+            "spawn":"_spawn.png",
             "enemy":"enemy.png",
             "shadow":"shadow.png",
             "heal":"HEALTH.png",
@@ -85,7 +89,49 @@ class AssetsManager:
                     self._assets["shadow_down"]  = pygame.transform.rotate(base, -90)
             except pygame.error as e:
                 print(f"Warning: Could not load image '{key}' from {filename}: {e}")
-        
+
+        self._assets["winpad_frames"] = [
+            pygame.image.load(
+                get_path("assets", "images", "victory", f"frame-{index:02}.png")
+            )
+            for index in range(1, 9)
+        ]
+        self._assets["checkpoint_active"] = self._assets["spawn"]
+        inactive_checkpoint = pygame.transform.grayscale(self._assets["spawn"])
+        inactive_checkpoint.fill((96, 96, 96), special_flags=pygame.BLEND_RGB_MULT)
+        self._assets["checkpoint_inactive"] = inactive_checkpoint
+        self._assets["ice_tile"] = self._create_ice_tile()
+        self._assets["snow_tiles"] = {
+            mask: self._create_snow_tile(mask) for mask in range(16)
+        }
+
+    def _create_ice_tile(self):
+        tile = pygame.Surface((TILE_SIZE, TILE_SIZE))
+        tile.fill((58, 62, 70))
+        # Short, crisp scratches keep the ice readable at the game's tile scale.
+        pygame.draw.line(tile, (112, 132, 145), (5, 11), (15, 8), 1)
+        pygame.draw.line(tile, (91, 108, 121), (22, 16), (34, 12), 1)
+        pygame.draw.line(tile, (104, 121, 135), (9, 29), (19, 26), 1)
+        pygame.draw.line(tile, (82, 99, 112), (26, 34), (35, 31), 1)
+        return tile
+
+    def _create_snow_tile(self, exposed_edges):
+        tile = pygame.Surface((TILE_SIZE, TILE_SIZE))
+        tile.fill((235, 244, 249))
+        edge_color = (116, 190, 224)
+        edge_width = 4
+        if exposed_edges & 1:  # top
+            pygame.draw.rect(tile, edge_color, (0, 0, TILE_SIZE, edge_width))
+        if exposed_edges & 2:  # right
+            pygame.draw.rect(tile, edge_color, (TILE_SIZE - edge_width, 0, edge_width, TILE_SIZE))
+        if exposed_edges & 4:  # bottom
+            pygame.draw.rect(tile, edge_color, (0, TILE_SIZE - edge_width, TILE_SIZE, edge_width))
+        if exposed_edges & 8:  # left
+            pygame.draw.rect(tile, edge_color, (0, 0, edge_width, TILE_SIZE))
+        # Small square glints add texture without smoothing the pixel-art style.
+        pygame.draw.rect(tile, (255, 255, 255), (8, 11, 3, 3))
+        pygame.draw.rect(tile, (205, 231, 244), (25, 25, 3, 3))
+        return tile
 
 
     def _load_sounds(self):
@@ -104,7 +150,11 @@ class AssetsManager:
             "music_level5": "sounds/_level5.mp3",
             "music_level6": "sounds/_level6.mp3",
             "music_level7": "sounds/_level7.mp3",
+            "music_level8": "sounds/_level8.mp3",
+            "music_level26": "sounds/_level26.mp3",
             "music_level42": "sounds/_level42.mp3",
+            "music_level67" : "sounds/_level67.mp3",
+            "music_level69" : "sounds/_level69.mp3",
         }
         
         # Load sound effects
@@ -119,6 +169,14 @@ class AssetsManager:
             "sfx_walk2": "sounds/sfx/sfx_walk2.ogg",
             "sfx_walk3": "sounds/sfx/sfx_walk3.ogg",
             "sfx_walk4": "sounds/sfx/sfx_walk4.ogg",
+            "sfx_walk_snow_1": "sounds/sfx/snow_1.ogg",
+            "sfx_walk_snow_2": "sounds/sfx/snow_2.ogg",
+            "sfx_walk_snow_3": "sounds/sfx/snow_3.ogg",
+            "sfx_walk_snow_4": "sounds/sfx/snow_4.ogg",
+            "sfx_walk_ice_1": "sounds/sfx/ice_1.ogg",
+            "sfx_walk_ice_2": "sounds/sfx/ice_2.ogg",
+            "sfx_walk_ice_3": "sounds/sfx/ice_3.ogg",
+            "sfx_walk_ice_4": "sounds/sfx/ice_4.ogg",
             "sfx_light": "sounds/sfx/sfx_light.ogg",
             "sfx_shield": "sounds/sfx/sfx_shield.mp3",
             "sfx_heal": "sounds/sfx/sfx_heal.mp3",

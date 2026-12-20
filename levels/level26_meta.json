@@ -1,0 +1,15 @@
+{
+  "name": "Celebration",
+  "color": [150, 30, 30],
+  "reward": 2,
+  "tps": [],
+  "fow": {"0": false},
+  "shadow": 0,
+  "enemies": [
+    []
+  ],
+  "wind": {
+    "0": { "enabled": true, "direction": "left", "speed": 300 }
+  },
+  "submap_routes": {}
+}

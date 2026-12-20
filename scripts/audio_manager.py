@@ -10,19 +10,30 @@ class AudioManager:
         self.music_play = save_data["music"]
         self.music_animation = False
         self.time_display = 2.0
-        self.next_walk_sfx = random.choice(["sfx_walk1","sfx_walk2","sfx_walk3","sfx_walk4"])
+        self._walk_sfx = {
+            "normal": [f"sfx_walk{i}" for i in range(1, 5)],
+            "snow": [f"sfx_walk_snow_{i}" for i in range(1, 5)],
+            "ice": [f"sfx_walk_ice_{i}" for i in range(1, 5)],
+        }
+        self.next_walk_sfx = random.choice(self._walk_sfx["normal"])
+        self.next_snow_sfx = random.choice(self._walk_sfx["snow"])
+        self.next_ice_sfx = random.choice(self._walk_sfx["ice"])
 
         # Active music
         self._active: object = assets["menu_music"]
         self.music_vol = save_data["music_vol"]
+        self._pause_ducked = False
         self.sfx_vol = save_data["sfx_vol"]
 
         # Build playlist indexed by level (1-based, index 0 = menu)
         self._playlist = [None] * (NB_LEVELS + 1)
         self._playlist[0] = assets["menu_music"]
-        for i in range(1,8):
+        for i in range(1,9):
             self._playlist[i] = assets[f"music_level{i}"]
+        self._playlist[26] = assets["music_level26"]
         self._playlist[42] = assets["music_level42"]
+        self._playlist[67] = assets["music_level67"]
+        self._playlist[69] = assets["music_level69"]
 
         # Initialize volumes
         volume = self.music_vol if self.music_play else 0.0
@@ -48,8 +59,7 @@ class AudioManager:
             self._active.stop()
         self._active = track
         if self._active is not None:
-            vol = self.music_vol if self.music_play else 0.0
-            self._active.set_volume(vol)
+            self.update_volume()
             self._active.play(loops=-1)
 
     def switch_to_menu(self) -> None:
@@ -67,12 +77,14 @@ class AudioManager:
     def toggle(self) -> bool:
         """Toggle mute/unmute. Returns the new state."""
         self.music_play = not self.music_play
-        volume = self.music_vol if self.music_play else 0.0
-        if self._active is not None:
-            self._active.set_volume(volume)
+        self.update_volume()
         self.time_display = 2.0
         self.music_animation = True
         return self.music_play
+
+    def set_pause_ducking(self, ducked: bool) -> None:
+        self._pause_ducked = ducked
+        self.update_volume()
 
     def play_sfx(self, name: str) -> None:
         sfx = self._assets.get(name)
@@ -89,10 +101,29 @@ class AudioManager:
                 self.music_animation = False
                 self.time_display = 2.0
     
-    def decide_next_walk_sfx(self):
-        l = [sound for sound in ["sfx_walk1","sfx_walk2","sfx_walk3","sfx_walk4"] if sound != self.next_walk_sfx]
-        self.next_walk_sfx = random.choice(l)
+    def decide_next_walk_sfx(self, surface="normal"):
+        next_attribute = {
+            "normal": "next_walk_sfx",
+            "snow": "next_snow_sfx",
+            "ice": "next_ice_sfx",
+        }[surface]
+        previous = getattr(self, next_attribute)
+        choices = [
+            sound for sound in self._walk_sfx[surface] if sound != previous
+        ]
+        setattr(self, next_attribute, random.choice(choices))
+
+    def play_walk_sfx(self, surface="normal"):
+        current_attribute = {
+            "normal": "next_walk_sfx",
+            "snow": "next_snow_sfx",
+            "ice": "next_ice_sfx",
+        }[surface]
+        self.play_sfx(getattr(self, current_attribute))
+        self.decide_next_walk_sfx(surface)
     
     def update_volume(self):
         if self._active is not None:
-            self._active.set_volume(self.music_vol if self.music_play else 0.0)
+            pause_scale = 0.25 if self._pause_ducked else 1.0
+            volume = self.music_vol * pause_scale if self.music_play else 0.0
+            self._active.set_volume(volume)

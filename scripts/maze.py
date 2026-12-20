@@ -1,4 +1,4 @@
-from .entities import Wall, Trap, Portal, Key, Door, Player, Winpad, Light, SubMapPortal, Heal, Speed, DynamicWall, Shield
+from .entities import Wall, Trap, Portal, Key, Door, Player, Winpad, Light, Torch, SubMapPortal, Checkpoint, Heal, Speed, DynamicWall, Shield
 from .utils import optimise_walls
 from .settings import WALL_THICKNESS, BANNED_BUILDING_CHARACTERS, TILE_SIZE
 
@@ -29,7 +29,8 @@ class Maze:
                 )
 
                 if result == "spawn":
-                    self.spawn_point = (x+player.width/2, y+player.width/2)
+                    spawn_offset = (game.tile_size - player.width) / 2
+                    self.spawn_point = (x + spawn_offset, y + spawn_offset)
                 elif result == "enemy_spawn":
                     self.enemy_spawns.append((x+player.width/2, y+player.width/2))
                 elif isinstance(result, Wall):
@@ -129,8 +130,11 @@ class Maze:
         if char == " ":
             return None
 
+        if char in ("%", "n"):
+            return None
+
         # ── Wall ────────────────────────────────────────────────────────
-        if char == "W":
+        if char in ("W", "N", "$"):
             return self._build_wall_segments(
                 x, y, row_id, col_id, layout, game.tile_size, wall_thickness, offset
             )
@@ -139,9 +143,30 @@ class Maze:
         if char == "P":
             return "spawn"
 
+        if char == "@":
+            saved_checkpoint = getattr(game, "checkpoint", None)
+            is_active = (
+                saved_checkpoint is not None
+                and saved_checkpoint["maze_id"] == game.maze
+                and saved_checkpoint["map_index"] == map_index
+                and saved_checkpoint["tile_position"] == (x, y)
+            )
+            checkpoint = Checkpoint(
+                x,
+                y,
+                game.assets["checkpoint_inactive"],
+                game.assets["checkpoint_active"],
+                map_index,
+            )
+            checkpoint.set_active(is_active)
+            return checkpoint
+
+        if char == ";":
+            return Torch(x, y, game.assets["real_torch"])
+
         # ── Victory pad ─────────────────────────────────────────────────
         if char == "!":
-            return Winpad(x, y, game.assets["winpad"])
+            return Winpad(x, y, game.assets["winpad_frames"][0])
 
         # ── Trap ────────────────────────────────────────────────────────
         if char == "T":
@@ -193,11 +218,11 @@ class Maze:
     def _build_wall_segments(
         self, x, y, row_id, col_id, layout, tile_size, wall_thickness, offset
     ):
-        """Returns a list of Wall segments for a 'W' tile."""
+        """Returns wall segments for wall tiles, including 'N' snow and '$' ice."""
         banned = BANNED_BUILDING_CHARACTERS
 
         def _upper_not_banned(ch):
-            return ch.isupper() and ch not in banned
+            return (ch.isupper() and ch not in banned) or ch == "$"
 
         down  = row_id < len(layout) - 1 and _upper_not_banned(layout[row_id + 1][col_id])
         up    = row_id > 0              and _upper_not_banned(layout[row_id - 1][col_id])
@@ -231,13 +256,13 @@ class Maze:
 
         cond_vertical   = (
             0 < row_id < len(layout) - 1
-            and layout[row_id + 1][col_id] == "W"
-            and layout[row_id - 1][col_id] == "W"
+            and layout[row_id + 1][col_id] in ("W", "N", "$")
+            and layout[row_id - 1][col_id] in ("W", "N", "$")
         )
         cond_horizontal = (
             0 < col_id < len(layout[row_id]) - 1
-            and layout[row_id][col_id + 1] == "W"
-            and layout[row_id][col_id - 1] == "W"
+            and layout[row_id][col_id + 1] in ("W", "N", "$")
+            and layout[row_id][col_id - 1] in ("W", "N", "$")
         )
 
         char = layout[row_id][col_id]

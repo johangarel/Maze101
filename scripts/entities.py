@@ -1,7 +1,9 @@
 import pygame
+from math import hypot
 from .settings import (TILE_SIZE, TORCH_EFFECT, KEY_COLORS, 
                        PLAYER_WIDTH, INVICIBILITY_TIME, SHADOW_DELAY, 
-                       HEAL_EFFECT, SPEED_EFFECT, PLAYER_HEALTH, PLAYER_SPEED)
+                       HEAL_EFFECT, SPEED_EFFECT, PLAYER_HEALTH, PLAYER_SPEED,
+                       ICE_ACCELERATION, ICE_FRICTION)
 
 
 # ==================================================================
@@ -19,6 +21,7 @@ class Player:
         self.rect = pygame.Rect(self.x,self.y,width,width)
         self.img = img
         self.can_teleport = False
+        self.spawn_protected = False
         self.direction = "right"
         # Health system
         self.health = PLAYER_HEALTH
@@ -32,6 +35,7 @@ class Player:
         # Speed
         self.speed = speed
         self.speed_cooldown = 0.0
+        self.ice_velocity = [0.0, 0.0]
 
     def modify_speed(self,speed: int):
         self.speed = speed
@@ -68,6 +72,44 @@ class Player:
             return False
 
         return True
+
+    def touches_tile(self, layout: list, tile_size: int, tile: str) -> bool:
+        """Return whether any inset player corner is on the requested tile."""
+        corners = (
+            (self.x + 1, self.y + 1),
+            (self.x + self.width - 1, self.y + 1),
+            (self.x + 1, self.y + self.width - 1),
+            (self.x + self.width - 1, self.y + self.width - 1),
+        )
+        for px, py in corners:
+            row = int(py // tile_size)
+            col = int(px // tile_size)
+            if 0 <= row < len(layout) and 0 <= col < len(layout[row]):
+                if layout[row][col] == tile:
+                    return True
+        return False
+
+    def update_ice_velocity(
+        self, input_x: float, input_y: float, dt: float, max_speed: float
+    ) -> None:
+        input_length = hypot(input_x, input_y)
+        if input_length:
+            acceleration = ICE_ACCELERATION * dt / input_length
+            self.ice_velocity[0] += input_x * acceleration
+            self.ice_velocity[1] += input_y * acceleration
+        else:
+            velocity_length = hypot(*self.ice_velocity)
+            if velocity_length:
+                reduction = min(velocity_length, ICE_FRICTION * dt)
+                scale = (velocity_length - reduction) / velocity_length
+                self.ice_velocity[0] *= scale
+                self.ice_velocity[1] *= scale
+
+        velocity_length = hypot(*self.ice_velocity)
+        if velocity_length > max_speed:
+            scale = max_speed / velocity_length
+            self.ice_velocity[0] *= scale
+            self.ice_velocity[1] *= scale
 
     def move(self,dx: int,dy: int,walls,game):
         assert isinstance(walls,list)
@@ -116,25 +158,40 @@ class Player:
             self.y = y
             self.respawn_pos = (x,y)
             self.rect = pygame.Rect(self.x,self.y,self.width,self.width)
+            self.ice_velocity = [0.0, 0.0]
 
     def teleport(self,x,y):
         self.x = x
         self.y = y
         self.rect = pygame.Rect(self.x,self.y,self.width,self.width)
+        self.ice_velocity = [0.0, 0.0]
+        self.spawn_protected = True
 
-    def use_portal(self, portal, objects_in_level):
+    def use_portal(self, portal, objects_in_level, destination_offset=(0, 0)):
         dest_portal = None
-        for so in objects_in_level:
-            # Searching the right portal
-            if isinstance(so, Portal) and so != portal and so.id == portal.dest_id:
-                dest_portal = so
-                break
+        if portal.dest_id == "winpad":
+            dest_portal = next(
+                (so for so in objects_in_level if isinstance(so, Winpad)),
+                None,
+            )
+        else:
+            for so in objects_in_level:
+                if isinstance(so, Portal) and so != portal and so.id == portal.dest_id:
+                    dest_portal = so
+                    break
 
         if dest_portal:
             # Move player
-            self.x = dest_portal.x + (dest_portal.width // 2) - (self.width // 2)
-            self.y = dest_portal.y + (dest_portal.width // 2) - (self.width // 2)
+            self.x = (
+                dest_portal.x + (dest_portal.width // 2) - (self.width // 2)
+                + destination_offset[0]
+            )
+            self.y = (
+                dest_portal.y + (dest_portal.width // 2) - (self.width // 2)
+                + destination_offset[1]
+            )
             self.rect.topleft = (self.x, self.y)
+            self.ice_velocity = [0.0, 0.0]
     
     def victory(self):
         self.win = True
@@ -155,6 +212,8 @@ class Player:
         self.shield_cooldown = 0.0
         self.speed_cooldown = 0.0
         self.invicible = False
+        self.spawn_protected = False
+        self.ice_velocity = [0.0, 0.0]
 
     def respawn(self):
         x,y = self.respawn_pos
@@ -169,6 +228,8 @@ class Player:
         self.shield_cooldown = 0.0
         self.speed_cooldown = 0.0
         self.invicible = False
+        self.spawn_protected = False
+        self.ice_velocity = [0.0, 0.0]
 
     def pick_up_key(self,key):
         assert isinstance(key,Key)
@@ -176,12 +237,20 @@ class Player:
         key.collect()
 
     def take_trap_damage(self):
-        if self.trap_invincibility_timer <= 0 and not self.invicible:
+        if (
+            self.trap_invincibility_timer <= 0
+            and not self.invicible
+            and not self.spawn_protected
+        ):
             self.health = max(0, self.health - 50)
             self.trap_invincibility_timer = self.INVINCIBILITY_DURATION
 
     def take_enemy_damage(self):
-        if self.enemy_invincibility_timer <= 0 and not self.invicible:
+        if (
+            self.enemy_invincibility_timer <= 0
+            and not self.invicible
+            and not self.spawn_protected
+        ):
             self.health = max(0, self.health - 25)
             self.enemy_invincibility_timer = self.INVINCIBILITY_DURATION
 
@@ -232,14 +301,27 @@ class Enemy:
 
         self.state = "patrol"  # "patrol" | "chase"
  
-    def update(self, player, walls: list, dt: float, layout: list, tile_size: int) -> None:
-        dist = self._distance_to(player)
+    def update(
+        self,
+        player,
+        walls: list,
+        dt: float,
+        layout: list,
+        tile_size: int,
+        allow_chase: bool = True,
+    ) -> None:
+        if not allow_chase:
+            self.state = "patrol"
+            self._chase_path = []
+            self._path_timer = 0.0
+            self._path_computed_this_cycle = False
+        else:
+            dist = self._distance_to(player)
 
-        if self.state == "patrol":
-            if dist <= self.detection_radius:
-                self.state = "chase"
-        else:  # chase
-            if dist > self.detection_radius * 1.2:
+            if self.state == "patrol":
+                if dist <= self.detection_radius:
+                    self.state = "chase"
+            elif dist > self.detection_radius * 1.2:
                 self.state = "patrol"
 
         if self.state == "chase":
@@ -258,6 +340,48 @@ class Enemy:
             self._was_chasing = False
 
             self._update_patrol(walls, dt, layout, tile_size)
+
+    def apply_wind(
+        self,
+        dx: float,
+        dy: float,
+        walls: list,
+        player,
+        width: int,
+        height: int,
+    ) -> None:
+        if dx == 0 and dy == 0:
+            return
+
+        if abs(dx) > abs(dy):
+            self.direction = "right" if dx > 0 else "left"
+        else:
+            self.direction = "down" if dy > 0 else "up"
+
+        future_x = pygame.Rect(
+            int(self.x + dx), int(self.y), self.width, self.width
+        )
+        player_rect = player.rect
+        if (
+            future_x.left > 0
+            and future_x.right < width
+            and not any(future_x.colliderect(wall.rect) for wall in walls)
+            and not future_x.colliderect(player_rect)
+        ):
+            self.x += dx
+
+        future_y = pygame.Rect(
+            int(self.x), int(self.y + dy), self.width, self.width
+        )
+        if (
+            future_y.top > 0
+            and future_y.bottom < height
+            and not any(future_y.colliderect(wall.rect) for wall in walls)
+            and not future_y.colliderect(player_rect)
+        ):
+            self.y += dy
+
+        self.rect = pygame.Rect(int(self.x), int(self.y), self.width, self.width)
 
     def _update_chase(self, player, walls: list, dt: float, layout: list, tile_size: int) -> None:
         """Follow the player using A* pathfinding."""
@@ -635,6 +759,24 @@ class SubMapPortal:
     def is_touched(self, player: Player) -> bool:
         return self.x < player.x + player.width // 2 < self.x + self.width and self.y < player.y + player.width // 2 < self.y + self.width
 
+class Checkpoint:
+    def __init__(self, x, y, inactive_img, active_img, map_index: int):
+        self.x, self.y = x, y
+        self.width = TILE_SIZE
+        self.rect = pygame.Rect(x, y, self.width, self.width)
+        self.inactive_img = inactive_img
+        self.active_img = active_img
+        self.map_index = map_index
+        self.active = False
+        self.img = inactive_img
+
+    def set_active(self, active: bool) -> None:
+        self.active = active
+        self.img = self.active_img if active else self.inactive_img
+
+    def is_touched(self, player: Player) -> bool:
+        return self.rect.colliderect(player.rect)
+
 class Trap :
     def __init__(self,x,y,img):
         self.x,self.y = x,y
@@ -680,6 +822,13 @@ class Light :
     
     def respawn(self):
         self.collected = False
+
+class Torch:
+    def __init__(self, x, y, img):
+        self.x, self.y = x, y
+        self.width = TILE_SIZE
+        self.img = img
+        self.radius = 100
     
 class Heal :
     def __init__(self,x,y,img):

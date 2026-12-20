@@ -1,0 +1,12 @@
+{
+  "name": "Nice",
+  "color": [255, 255, 255],
+  "reward": 0,
+  "tps": [0,0,3,0,5,0,7,0],
+  "fow": {"0": false},
+  "shadow": 0,
+  "enemies": [
+    []
+  ],
+  "submap_routes": {}
+}

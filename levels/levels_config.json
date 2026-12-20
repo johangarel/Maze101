@@ -27,8 +27,24 @@
     "files": ["level7_1.txt","level7_2.txt","level7_3.txt","level7_4.txt","level7_5.txt","level7_6.txt","level7_7.txt"],
     "meta": "level7_meta.json"
   },
+  "8": {
+    "files": ["level8_1.txt", "level8_2.txt", "level8_3.txt"],
+    "meta": "level8_meta.json"
+  },
+  "26": {
+    "files": ["level26.txt"],
+    "meta": "level26_meta.json"
+  },
   "42": {
     "files": ["level42.txt"],
     "meta": "level42_meta.json"
+  },
+  "67": {
+    "files": ["level67.txt"],
+    "meta": "level67_meta.json"
+  },
+  "69": {
+    "files": ["level69.txt"],
+    "meta": "level69_meta.json"
   }
 }

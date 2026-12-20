@@ -72,7 +72,7 @@ def astar(layout: list, start: tuple, end: tuple, tile_size: int) -> list:
     Returns an ordered list of pixel (x, y) waypoints to follow, or [] if no
     path exists.
  
-    Walkable cells: anything that is not a wall ('W') or a door (uppercase letter, excluding 'E' for enemy spawn)
+    Walkable cells exclude walls ('W', 'N', '$') and uppercase doors; 'E' is an enemy spawn.
     """
     def to_grid(px, py):
         return (int(px // tile_size), int(py // tile_size))
@@ -86,8 +86,8 @@ def astar(layout: list, start: tuple, end: tuple, tile_size: int) -> list:
         if col < 0 or col >= len(layout[row]):
             return False
         ch = layout[row][col]
-        # 'E' (enemy spawn) is walkable, but other uppercase letters (doors) are not
-        return not (ch == 'W' or (ch.isupper() and ch != 'E'))
+        # 'E' (enemy spawn) is walkable, but other uppercase letters (doors and snow walls) are not
+        return not (ch in ('W', '$') or (ch.isupper() and ch != 'E'))
 
     sc, sr = to_grid(*start)
     ec, er = to_grid(*end)

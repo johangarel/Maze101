@@ -1,3 +1,5 @@
+import random
+from math import isfinite
 from .entities import Player, Key, Door, Enemy, Shadow, Heal
 from .maze import Maze
 from .utils import load_map, generate_custom_maze, load_level_meta, load_levels_config
@@ -18,10 +20,12 @@ class LevelManager:
         self.special_objs_list = [[] for _ in range(NB_LEVELS)]
         self.level_map_list    = [None for _ in range(NB_LEVELS)]
         self.enemy_list        = [[] for _ in range(NB_LEVELS)]
+        self._generated_layouts = {}
 
         self.vision_radius = VISION_RADIUS
         self.shadow = None  # Shadow entity
         self.shadow_enabled = False  # Whether shadow is enabled for current level
+        self.wind = None
 
         # Doors unlocked
         self.opened_doors: dict = {}
@@ -134,12 +138,15 @@ class LevelManager:
     def load_sub_map(self, maze_id: int, map_index: int, game, first_map: bool) -> None:
         """Load a sub-map and update internal lists."""
         config = self.level_configs[maze_id]
+        if first_map and maze_id == 8 and map_index == 0:
+            self._generated_layouts.pop((maze_id, 3), None)
         layout, spawn_override = self._build_layout(maze_id, map_index)
         
         # Load submap routes from meta JSON
         meta_filename = f"level{maze_id}_meta.json"
         meta_data = load_level_meta(meta_filename)
         submap_routes = meta_data.get("submap_routes", {})
+        self.wind = self._get_submap_wind(meta_data, map_index)
 
         current_maze = Maze(layout, config["tps"], self._player, game, map_index=map_index, submap_routes=submap_routes)
         
@@ -170,6 +177,8 @@ class LevelManager:
 
     def load_level(self, maze_id: int, game) -> None:
         """Load the complete level (sub-map 0) and mark the level as loaded."""
+        if maze_id == 8:
+            self._generated_layouts.pop((maze_id, 3), None)
         config = self.level_configs[maze_id]
         layout, spawn_override = self._build_layout(maze_id, 0)
         
@@ -177,6 +186,7 @@ class LevelManager:
         meta_filename = f"level{maze_id}_meta.json"
         meta_data = load_level_meta(meta_filename)
         submap_routes = meta_data.get("submap_routes", {})
+        self.wind = self._get_submap_wind(meta_data, 0)
 
         current_maze = Maze(layout, config["tps"], self._player, game, map_index=0, submap_routes=submap_routes)
         
@@ -221,12 +231,39 @@ class LevelManager:
         # Level 3: procedural generation
         if maze_id == 3:
             return self._generate_level3(map_index)
+        if maze_id == 8 and map_index == 3:
+            key = (maze_id, map_index)
+            if key not in self._generated_layouts:
+                self._generated_layouts[key] = self._generate_level8_4()
+            return self._generated_layouts[key]
 
         config = self.level_configs[maze_id]
         return load_map(config["file"][map_index]), None
 
+    def _generate_level8_4(self) -> tuple:
+        layout = generate_custom_maze(31, 21, ("@", 0, 19), ("!", 30, 1))
+        layout = [
+            "".join("%" if tile == " " else tile for tile in row)
+            for row in layout
+        ]
+        open_tiles = [
+            (col, row)
+            for row, line in enumerate(layout)
+            for col, tile in enumerate(line)
+            if tile == "%"
+        ]
+        for col, row in random.sample(open_tiles, 10):
+            line = list(layout[row])
+            line[col] = ";"
+            layout[row] = "".join(line)
+
+        spawn_offset = (TILE_SIZE - self._player.width) / 2
+        spawn_override = (spawn_offset, 19 * TILE_SIZE + spawn_offset)
+        return layout, spawn_override
+
     def _generate_level3(self, map_index: int) -> list:
-        spawn_override = (int(TILE_SIZE / 4), TILE_SIZE)
+        spawn_offset = (TILE_SIZE - self._player.width) / 2
+        spawn_override = (spawn_offset, TILE_SIZE + spawn_offset)
 
         if map_index == 0:
             layout = generate_custom_maze(31, 21, ("P", 0, 1), ("S", 30, 19))
@@ -280,4 +317,31 @@ class LevelManager:
             ))
         
         return enemies
+
+    @staticmethod
+    def _get_submap_wind(meta_data: dict, map_index: int):
+        wind_by_submap = meta_data.get("wind", {})
+        if not isinstance(wind_by_submap, dict):
+            raise ValueError("'wind' must be an object keyed by sub-map index")
+
+        wind = wind_by_submap.get(str(map_index))
+        if wind is None or wind is False:
+            return None
+        if not isinstance(wind, dict):
+            raise ValueError("Each 'wind' sub-map entry must be an object or false")
+        if wind.get("enabled", True) is False:
+            return None
+
+        direction = wind.get("direction")
+        speed = wind.get("speed")
+        if direction not in ("left", "right", "up", "down"):
+            raise ValueError("Enabled wind requires direction: left, right, up, or down")
+        if (
+            isinstance(speed, bool)
+            or not isinstance(speed, (int, float))
+            or not isfinite(speed)
+            or speed < 0
+        ):
+            raise ValueError("Enabled wind requires a non-negative numeric speed")
+        return {"direction": direction, "speed": float(speed)}
 

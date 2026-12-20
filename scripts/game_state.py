@@ -6,6 +6,7 @@ class GameState(Enum):
     MAIN_MENU      = auto()
     LEVEL_MENU     = auto()
     MAZE           = auto()
+    PAUSE_MENU     = auto()
     VICTORY_MENU   = auto()
     FRENCH_TUTORIAL  = auto()
     ENGLISH_TUTORIAL = auto()

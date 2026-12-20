@@ -7,7 +7,7 @@
    W  TH            HT  W   
 WWWW  TH            HT  WWWW
       TH            HT      
- P    TH            HT     S
+  P   TH            HT     S
       TH            HT      
 WWWW  TH            HT  WWWW
    W  TH            HT  W   
