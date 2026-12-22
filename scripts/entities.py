@@ -3,7 +3,7 @@ from math import hypot
 from .settings import (TILE_SIZE, TORCH_EFFECT, KEY_COLORS, 
                        PLAYER_WIDTH, INVICIBILITY_TIME, SHADOW_DELAY, 
                        HEAL_EFFECT, SPEED_EFFECT, PLAYER_HEALTH, PLAYER_SPEED,
-                       ICE_ACCELERATION, ICE_FRICTION)
+                       ICE_ACCELERATION, ICE_FRICTION, GIFT_POISON_DAMAGE)
 
 
 # ==================================================================
@@ -36,6 +36,8 @@ class Player:
         self.speed = speed
         self.speed_cooldown = 0.0
         self.ice_velocity = [0.0, 0.0]
+        self.freeze_timer = 0.0
+        self.poisoned = False
 
     def modify_speed(self,speed: int):
         self.speed = speed
@@ -214,6 +216,8 @@ class Player:
         self.invicible = False
         self.spawn_protected = False
         self.ice_velocity = [0.0, 0.0]
+        self.freeze_timer = 0.0
+        self.poisoned = False
 
     def respawn(self):
         x,y = self.respawn_pos
@@ -230,6 +234,13 @@ class Player:
         self.invicible = False
         self.spawn_protected = False
         self.ice_velocity = [0.0, 0.0]
+        self.freeze_timer = 0.0
+        self.poisoned = False
+
+    def update_gift_effects(self, dt: float) -> None:
+        self.freeze_timer = max(0.0, self.freeze_timer - dt)
+        if self.poisoned and not self.invicible and not self.spawn_protected:
+            self.health = max(0.0, self.health - GIFT_POISON_DAMAGE * dt)
 
     def pick_up_key(self,key):
         assert isinstance(key,Key)
@@ -881,6 +892,22 @@ class Shield :
     
     def respawn(self):
         self.collected = False
+
+class Gift:
+    def __init__(self, x, y, img):
+        self.x, self.y = x, y
+        self.width = TILE_SIZE
+        self.collected = False
+        self.img = img
+
+    def is_touched(self, player: Player) -> bool:
+        return (
+            self.x < player.x + player.width // 2 < self.x + self.width
+            and self.y < player.y + player.width // 2 < self.y + self.width
+        )
+
+    def collect(self):
+        self.collected = True
 
 # ==================================================================
 # UI classes

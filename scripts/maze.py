@@ -1,4 +1,4 @@
-from .entities import Wall, Trap, Portal, Key, Door, Player, Winpad, Light, Torch, SubMapPortal, Checkpoint, Heal, Speed, DynamicWall, Shield
+from .entities import Wall, Trap, Portal, Key, Door, Player, Winpad, Light, Torch, SubMapPortal, Checkpoint, Heal, Speed, DynamicWall, Shield, Gift
 from .utils import optimise_walls
 from .settings import WALL_THICKNESS, BANNED_BUILDING_CHARACTERS, TILE_SIZE
 
@@ -195,6 +195,10 @@ class Maze:
         # ── Shield ──────────────────────────────────────────────────────
         if char == "#":
             return Shield(x, y, game.assets["shield"])
+
+        # ── Random gift ─────────────────────────────────────────────────
+        if char == "?":
+            return Gift(x, y, game.assets["gift"])
 
         # ── Teleport portal (digit) ─────────────────────────────────────
         if char.isdigit():

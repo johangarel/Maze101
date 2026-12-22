@@ -1,6 +1,6 @@
 {
-  "name": "Celebration",
-  "color": [150, 30, 30],
+  "name": "Hidden Giftshop",
+  "color": [150, 0, 0],
   "reward": 2,
   "tps": [],
   "fow": {"0": false},

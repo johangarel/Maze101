@@ -21,9 +21,10 @@
 
 ##### **Features:**
 
-* 7 different mazes
+* 8 different mazes
 * Teleporters
 * Traps
+* Power-ups: healing, speed, shield, and gifts with random effects
 * Keyed doors
 * Various ennemies
 * Dynamic walls
@@ -54,6 +55,8 @@ Legend:
 `;` = Stationary torch (reveals a 100-pixel radius when fog of war is active)
 
 `T` = Trap
+
+`?` = Random-effect gift
 
 `S` = Special teleporter (to load another map)
 
@@ -153,9 +156,10 @@ Example meta file:
 
 ##### **Fonctionnalités :**
 
-* 7 labyrinthes différents
+* 8 labyrinthes différents
 * Téléporteurs
 * Pièges
+* Bonus : soin, vitesse, bouclier et cadeaux à effets aléatoires
 * Portes à clés
 * Ennemis variés
 * Murs dynamiques
@@ -177,9 +181,10 @@ Légende :
 
 * `W` = Mur
 * `P` = Point d'apparition du joueur
-* `@` = Point de contrôle
+* `@` = Point de contrôle (checkpoint)
 * `;` = Torche fixe (éclaire un rayon de 100 pixels quand le brouillard de guerre est actif)
 * `T` = Piège
+* `?` = Cadeau à effet aléatoire
 * `S` = Téléporteur spécial (charge une autre carte)
 * `E` = Ennemi
 * `%` = Glace uniquement (inertie tant que le joueur touche la tuile)

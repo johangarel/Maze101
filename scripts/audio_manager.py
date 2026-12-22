@@ -21,6 +21,8 @@ class AudioManager:
 
         # Active music
         self._active: object = assets["menu_music"]
+        self._wind = assets.get("wind_background")
+        self._wind_channel = None
         self.music_vol = save_data["music_vol"]
         self._pause_ducked = False
         self.sfx_vol = save_data["sfx_vol"]
@@ -63,10 +65,12 @@ class AudioManager:
             self._active.play(loops=-1)
 
     def switch_to_menu(self) -> None:
+        self.set_wind_active(False)
         if self._active is not self._assets["menu_music"]:
             self.switch(self._assets["menu_music"])
 
     def switch_to_victory(self) -> None:
+        self.set_wind_active(False)
         self.switch(self._assets["music_victory"])
 
     def switch_to_level(self, level_id: int) -> None:
@@ -85,6 +89,21 @@ class AudioManager:
     def set_pause_ducking(self, ducked: bool) -> None:
         self._pause_ducked = ducked
         self.update_volume()
+
+    def set_wind_active(self, active: bool) -> None:
+        if not active:
+            if self._wind_channel is not None:
+                self._wind_channel.stop()
+                self._wind_channel = None
+            return
+
+        if self._wind is None:
+            return
+        if self._wind_channel is not None and self._wind_channel.get_busy():
+            return
+
+        self._wind_channel = self._wind.play(loops=-1)
+        self._update_wind_volume()
 
     def play_sfx(self, name: str) -> None:
         sfx = self._assets.get(name)
@@ -127,3 +146,10 @@ class AudioManager:
             pause_scale = 0.25 if self._pause_ducked else 1.0
             volume = self.music_vol * pause_scale if self.music_play else 0.0
             self._active.set_volume(volume)
+        self._update_wind_volume()
+
+    def _update_wind_volume(self) -> None:
+        if self._wind_channel is not None:
+            pause_scale = 0.25 if self._pause_ducked else 1.0
+            volume = self.music_vol * pause_scale if self.music_play else 0.0
+            self._wind_channel.set_volume(volume)

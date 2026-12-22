@@ -1,6 +1,6 @@
 import random
 from math import isfinite
-from .entities import Player, Key, Door, Enemy, Shadow, Heal
+from .entities import Player, Key, Door, Enemy, Shadow, Heal, Gift
 from .maze import Maze
 from .utils import load_map, generate_custom_maze, load_level_meta, load_levels_config
 from .settings import (
@@ -140,7 +140,9 @@ class LevelManager:
         config = self.level_configs[maze_id]
         if first_map and maze_id == 8 and map_index == 0:
             self._generated_layouts.pop((maze_id, 3), None)
-        layout, spawn_override = self._build_layout(maze_id, map_index)
+        layout, spawn_override, gift_positions = self._build_layout(
+            maze_id, map_index
+        )
         
         # Load submap routes from meta JSON
         meta_filename = f"level{maze_id}_meta.json"
@@ -149,6 +151,7 @@ class LevelManager:
         self.wind = self._get_submap_wind(meta_data, map_index)
 
         current_maze = Maze(layout, config["tps"], self._player, game, map_index=map_index, submap_routes=submap_routes)
+        self._add_gifts(current_maze, gift_positions, game)
         
         # Load enemies only for this specific submap
         submap_enemies = self._load_submap_enemies(maze_id, map_index, current_maze.enemy_spawns, game)
@@ -180,7 +183,7 @@ class LevelManager:
         if maze_id == 8:
             self._generated_layouts.pop((maze_id, 3), None)
         config = self.level_configs[maze_id]
-        layout, spawn_override = self._build_layout(maze_id, 0)
+        layout, spawn_override, gift_positions = self._build_layout(maze_id, 0)
         
         # Load submap routes from meta JSON
         meta_filename = f"level{maze_id}_meta.json"
@@ -189,6 +192,7 @@ class LevelManager:
         self.wind = self._get_submap_wind(meta_data, 0)
 
         current_maze = Maze(layout, config["tps"], self._player, game, map_index=0, submap_routes=submap_routes)
+        self._add_gifts(current_maze, gift_positions, game)
         
         # Load enemies only for this specific submap (submap 0)
         submap_enemies = self._load_submap_enemies(maze_id, 0, current_maze.enemy_spawns, game)
@@ -226,19 +230,57 @@ class LevelManager:
     # Internal
     # ------------------------------------------------------------------
 
-    def _build_layout(self, maze_id: int, map_index: int) -> list:
+    def _build_layout(self, maze_id: int, map_index: int) -> tuple:
         """Generates or reads the grid according to the level."""
         # Level 3: procedural generation
         if maze_id == 3:
-            return self._generate_level3(map_index)
-        if maze_id == 8 and map_index == 3:
+            layout, spawn_override = self._generate_level3(map_index)
+        elif maze_id == 8 and map_index == 3:
             key = (maze_id, map_index)
             if key not in self._generated_layouts:
                 self._generated_layouts[key] = self._generate_level8_4()
-            return self._generated_layouts[key]
+            layout, spawn_override = self._generated_layouts[key]
+        else:
+            config = self.level_configs[maze_id]
+            layout = load_map(config["file"][map_index])
+            spawn_override = None
 
-        config = self.level_configs[maze_id]
-        return load_map(config["file"][map_index]), None
+        gift_positions = []
+        if maze_id == 26 and map_index == 0:
+            layout, gift_positions = self._randomize_level_26(layout)
+
+        return layout, spawn_override, gift_positions
+
+    @staticmethod
+    def _randomize_level_26(layout: list) -> tuple:
+        tiles = [list(row) for row in layout]
+        gift_candidates = [
+            (col, row)
+            for row, line in enumerate(tiles)
+            for col, tile in enumerate(line)
+            if tile == " "
+        ]
+        snow_candidates = [
+            (col, row)
+            for row, line in enumerate(tiles)
+            for col, tile in enumerate(line)
+            if tile in (" ", "W")
+        ]
+        if len(gift_candidates) < 25 or len(snow_candidates) < 50:
+            raise ValueError("Level 26 does not have enough eligible tiles")
+
+        gift_positions = random.sample(gift_candidates, 25)
+        for col, row in random.sample(snow_candidates, 50):
+            tiles[row][col] = "N" if tiles[row][col] == "W" else "n"
+
+        return ["".join(row) for row in tiles], gift_positions
+
+    @staticmethod
+    def _add_gifts(maze: Maze, positions: list, game) -> None:
+        maze.special_objs.extend(
+            Gift(col * game.tile_size, row * game.tile_size, game.assets["gift"])
+            for col, row in positions
+        )
 
     def _generate_level8_4(self) -> tuple:
         layout = generate_custom_maze(31, 21, ("@", 0, 19), ("!", 30, 1))

@@ -1,10 +1,11 @@
 import os
+import random
 import pygame
 from pygame.locals import *
 
 from .entities import (Player, Door, Key, Trap, Winpad, Portal, ButtonUI, 
                        Light, Torch, SubMapPortal, Checkpoint, TextUI, Shadow, Heal, Speed,
-                       DynamicWall, Shield)
+                       DynamicWall, Shield, Gift)
 from .utils import invert_color
 from .settings import (
     WIDTH, HEIGHT, NB_LEVELS, TILE_SIZE, FPS,
@@ -18,7 +19,7 @@ from .settings import (
     HEIGHT_SETTINGS, SAVE_TEXT, RESET_TEXT,
     DEFAULT_MUSIC_VOL, DEFAULT_SFX_VOL, HEAL_EFFECT, PLAYER_HEALTH,
     SPEED_TIME, SPEED_EFFECT, SHIELD_TIME, SHADOW_DELAY,
-    SNOW_SPEED_MULTIPLIER
+    SNOW_SPEED_MULTIPLIER, GIFT_FREEZE_TIME
 )
 from .assets_manager import AssetsManager
 from .audio_manager import AudioManager
@@ -92,6 +93,7 @@ class Game:
         self.clock      = pygame.time.Clock()
         self.fps        = FPS
         self.dt         = 0.0
+        self._stats_save_timer = 0.0
         self.timer      = 0
         self.seconds    = 0.0
         self.pause_elapsed_ms = None
@@ -130,6 +132,7 @@ class Game:
             self.handle_events()
             self.update()
             self.render()
+        self.progress.save_stats()
         pygame.quit()
 
     # ==================================================================
@@ -147,8 +150,8 @@ class Game:
                     self.binding_action = None # On arrête l'écoute
                     return
                 
-                # Music [E]
-                if event.key == self.progress.keys["music"]:
+                # Mute [E]
+                if event.key == self.progress.keys["mute"]:
                     music_on = self.audio.toggle()
                     self.progress.save_music_pref(music_on)
 
@@ -156,13 +159,13 @@ class Game:
                 elif event.key == self.progress.keys["menu"] and self.state != GameState.MAIN_MENU:
                     if self.state == GameState.MAZE:
                         self._pause_level()
-                    elif self.state in (GameState.FRENCH_TUTORIAL, GameState.ENGLISH_TUTORIAL):
+                    elif self.state in (GameState.FRENCH_TUTORIAL, GameState.ENGLISH_TUTORIAL, GameState.STATS_MENU):
                         self.state = GameState.MAIN_MENU
                     else:
                         self._go_to_menu()
 
                 elif self.state == GameState.PAUSE_MENU:
-                    if event.key == pygame.K_SPACE:
+                    if event.key == self.progress.keys["resume"]:
                         self._resume_level()
                     elif event.key == self.progress.keys["reset"]:
                         self._restart_level()
@@ -208,6 +211,11 @@ class Game:
             if home_rect.collidepoint(mx, my):
                 self.state = GameState.MAIN_MENU
 
+        elif self.state == GameState.STATS_MENU:
+            _, home_rect, _, _ = self._pause_layout()
+            if home_rect.collidepoint(mx, my):
+                self.state = GameState.MAIN_MENU
+
         elif self.state == GameState.VICTORY_MENU:
             if self.button_home.is_pressed(mx, my):
                 self._go_to_menu()
@@ -221,6 +229,8 @@ class Game:
                 self.state = GameState.FRENCH_TUTORIAL
             if self.button_book_en.is_pressed(mx, my):
                 self.state = GameState.ENGLISH_TUTORIAL
+            if self.button_stats.is_pressed(mx, my):
+                self.state = GameState.STATS_MENU
             if self.button_settings.is_pressed(mx, my):
                 self.state = GameState.SETTINGS_MENU
                 self.fade_to_black(self.width, self.height, self.fade_speed["normal"])
@@ -301,6 +311,12 @@ class Game:
             if self.button_key_bindings["menu"].is_pressed(mx, my):
                 self.binding_action = "menu"
                 self.display_save_settings_img = False
+            if self.button_key_bindings["mute"].is_pressed(mx, my):
+                self.binding_action = "mute"
+                self.display_save_settings_img = False
+            if self.button_key_bindings["resume"].is_pressed(mx, my):
+                self.binding_action = "resume"
+                self.display_save_settings_img = False
             
             if self.button_save_settings.is_pressed(mx, my):
                 self.progress.save_settings(
@@ -324,8 +340,9 @@ class Game:
                     "left": K_q,
                     "right": K_d,
                     "reset": K_r,
-                    "music": K_e,
-                    "menu": K_ESCAPE
+                    "mute": K_e,
+                    "menu": K_ESCAPE,
+                    "resume": K_SPACE,
                 }
                 self.display_save_settings_img = False
 
@@ -347,6 +364,11 @@ class Game:
     def update(self):
         raw_dt = self.clock.tick(self.fps) / 1000.0
         self.dt = min(raw_dt, 0.05)
+        self.progress.add_play_time(raw_dt)
+        self._stats_save_timer += raw_dt
+        if self._stats_save_timer >= 10.0:
+            self.progress.save_stats()
+            self._stats_save_timer = 0.0
         x,y = self.player.x, self.player.y
 
         self.audio.update(self.dt)
@@ -360,6 +382,10 @@ class Game:
         dx, dy = 0.0, 0.0
         input_x = int(keys[self.progress.keys["right"]]) - int(keys[self.progress.keys["left"]])
         input_y = int(keys[self.progress.keys["down"]]) - int(keys[self.progress.keys["up"]])
+        if self.player.freeze_timer > 0.0:
+            input_x = 0
+            input_y = 0
+            self.player.ice_velocity = [0.0, 0.0]
         layout = self.levels.level_map_list[self.maze - 1]
         icy_checkpoint_map = self.maze == 8 and self.current_map_index == 3
         on_ice = (
@@ -487,6 +513,10 @@ class Game:
             return
 
         self._process_objects()
+        self.player.update_gift_effects(self.dt)
+        if self.player.is_dead():
+            self._respawn()
+            return
         self._process_enemies()
         
         # Process shadow collision with player
@@ -647,6 +677,15 @@ class Game:
                         obj.cooldown = 0.0
                         obj.respawn()
 
+            # Random gift
+            elif isinstance(obj, Gift):
+                if obj.is_touched(self.player) and not obj.collected:
+                    obj.collect()
+                    self._apply_gift_effect(random.choice((
+                        "speed", "heal", "shield", "damage",
+                        "freeze", "poison",
+                    )))
+
             # Checkpoint
             elif (
                 isinstance(obj, Checkpoint)
@@ -659,6 +698,7 @@ class Game:
             elif isinstance(obj, SubMapPortal) and obj.is_touched(self.player):
                 self.current_map_index = obj.target_map_index
                 layout = self.levels.load_sub_map(self.maze, obj.target_map_index, self, False)
+                self.audio.set_wind_active(self.levels.wind is not None)
                 spawn_offset = (self.tile_size - self.player.width) / 2
                 self.player.teleport(
                     obj.spawn_pos[0] + spawn_offset,
@@ -692,6 +732,41 @@ class Game:
         # Check if player is dead
         if self.player.is_dead():
             self._respawn()
+
+    def _apply_gift_effect(self, effect: str) -> None:
+        sound_effects = {
+            "speed": "sfx_speed",
+            "heal": "sfx_heal",
+            "shield": "sfx_shield",
+            "poison": "sfx_poison",
+            "freeze": "sfx_stun",
+            "damage": "sfx_damage"
+        }
+        sound = sound_effects.get(effect)
+        if sound and self.audio.music_play:
+            self.audio.play_sfx(sound)
+
+        if effect == "speed":
+            self.player.speed_cooldown = SPEED_TIME
+            self.player.speed = min(
+                PLAYER_SPEED + SPEED_EFFECT,
+                self.player.speed + SPEED_EFFECT,
+            )
+        elif effect == "heal":
+            self.player.health = min(
+                self.player.max_health,
+                self.player.health + HEAL_EFFECT,
+            )
+        elif effect == "shield":
+            self.player.shield_cooldown = SHIELD_TIME
+            self.player.invicible = True
+        elif effect == "damage":
+            if not self.player.invicible and not self.player.spawn_protected:
+                self.player.health = max(0.0, self.player.health - 40)
+        elif effect == "freeze":
+            self.player.freeze_timer = GIFT_FREEZE_TIME
+        elif effect == "poison":
+            self.player.poisoned = True
         
     def _process_enemies(self):
         current_map = self.current_map_index  # index sub-map actif
@@ -848,6 +923,8 @@ class Game:
             self._render_level_menu()
         elif self.state in (GameState.FRENCH_TUTORIAL, GameState.ENGLISH_TUTORIAL):
             self._render_tutorial()
+        elif self.state == GameState.STATS_MENU:
+            self._render_stats()
         elif self.state == GameState.VICTORY_MENU:
             self._render_victory()
         elif self.state == GameState.MAIN_MENU:
@@ -902,6 +979,8 @@ class Game:
                 self.screen.blit(obj.img, (obj.x, obj.y))
             elif isinstance(obj, Shield) and not obj.collected:
                 self.screen.blit(obj.img, (obj.x,obj.y))
+            elif isinstance(obj, Gift) and not obj.collected:
+                self.screen.blit(obj.img, (obj.x, obj.y))
             elif isinstance(obj, Checkpoint):
                 image_x = obj.x + (obj.width - obj.img.get_width()) // 2
                 image_y = obj.y + (obj.width - obj.img.get_height()) // 2
@@ -1188,6 +1267,79 @@ class Game:
                 ),
             )
 
+    def _render_stats(self):
+        panel, home_rect, _, _ = self._pause_layout()
+        self._render_main_menu()
+
+        dim = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
+        dim.fill((0, 0, 0, 128))
+        self.screen.blit(dim, (0, 0))
+
+        panel_surface = pygame.Surface(panel.size, pygame.SRCALPHA)
+        panel_surface.fill((0, 0, 0, 128))
+        self.screen.blit(panel_surface, panel.topleft)
+        pygame.draw.rect(self.screen, (255, 255, 255), panel, max(1, min(panel.size) // 80))
+
+        home_image = pygame.transform.smoothscale(
+            self.assets["home"].convert_alpha(),
+            home_rect.size,
+        )
+        self.screen.blit(home_image, home_rect)
+
+        completed_levels = [
+            level_id
+            for level_id, completed in enumerate(self.progress.reward_collected, start=1)
+            if completed
+        ]
+        if completed_levels:
+            hardest_level = max(
+                completed_levels,
+                key=lambda level_id: self.level_stars.get(level_id, 0),
+            )
+            hardest_label = self.level_names.get(hardest_level, f"Level {hardest_level}")
+        else:
+            hardest_label = "None yet"
+
+        total_seconds = int(self.progress.total_play_time)
+        hours, remainder = divmod(total_seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        stats = (
+            f"Total play time: {hours:02}:{minutes:02}:{seconds:02}",
+            f"Deaths: {self.progress.total_deaths}",
+            f"Total stars: {self.progress.nb_stars:g}",
+            f"Levels completed: {len(completed_levels)}",
+            f"Hardest level completed: {hardest_label}",
+        )
+        unit = min(panel.size)
+        title_font = pygame.font.Font(None, max(18, min(96, int(unit * 0.12))))
+        title = title_font.render("Statistics", True, (255, 255, 0))
+        self.screen.blit(
+            title,
+            title.get_rect(center=(panel.centerx, panel.top + int(panel.height * 0.2))),
+        )
+
+        text_font = pygame.font.Font(None, max(16, min(52, int(unit * 0.065))))
+        max_text_width = int(panel.width * 0.86)
+        first_text_y = panel.top + int(panel.height * 0.36)
+        text_spacing = int(panel.height * 0.105)
+        for index, text in enumerate(stats):
+            rendered_text = text_font.render(text, True, (255, 255, 255))
+            if rendered_text.get_width() > max_text_width:
+                scale = max_text_width / rendered_text.get_width()
+                rendered_text = pygame.transform.smoothscale(
+                rendered_text,
+                (
+                    max_text_width,
+                    max(1, round(rendered_text.get_height() * scale)),
+                ),
+                )
+            self.screen.blit(
+                rendered_text,
+                rendered_text.get_rect(
+                center=(panel.centerx, first_text_y + index * text_spacing)
+                ),
+            )
+
     def _pause_layout(self):
         panel_width = max(1, int(self.width * 0.72))
         panel_height = max(1, int(self.height * 0.72))
@@ -1308,6 +1460,7 @@ class Game:
         self.screen.blit(self.v_txt.txt, self.v_txt.pos)
 
         self.screen.blit(self.button_settings.img,(self.button_settings.x,self.button_settings.y))
+        self.screen.blit(self.button_stats.img, (self.button_stats.x, self.button_stats.y))
     
     def _render_settings(self):
         self.screen.blit(self.settings_txt.txt, self.settings_txt.pos)
@@ -1375,13 +1528,15 @@ class Game:
             "left": "Left",
             "right": "Right",
             "reset": "Restart",
-            "menu": "Pause/Menu"
+            "menu": "Pause/Menu",
+            "mute": "Mute",
+            "resume": "Resume",
         }
 
         for binding_name, button in self.button_key_bindings.items():
             color = (255,0,0) if binding_name == self.binding_action else (255,255,0)
             label_text = TextUI(
-                button.x - 80, button.centery, self.assets["font_small"], binding_labels[binding_name], (255, 255, 255)
+                button.x - 90, button.centery, self.assets["font_small"], binding_labels[binding_name], (255, 255, 255)
             )
             self.screen.blit(label_text.txt, label_text.pos)
             pygame.draw.rect(self.screen, color,
@@ -1463,6 +1618,7 @@ class Game:
     def _activate_checkpoint(self, checkpoint: Checkpoint) -> None:
         if not checkpoint.active:
             self.player.health = self.player.max_health
+            self.audio.play_sfx("sfx_checkpoint")
 
         spawn_offset = (self.tile_size - self.player.width) / 2
         self.checkpoint = {
@@ -1597,6 +1753,8 @@ class Game:
         self.clock.tick()
 
     def _respawn(self, play_sound: bool = True):
+        if self.player.is_dead():
+            self.progress.record_death()
         self.player_has_moved = False
         self.player.keys = []
         self.levels.reset_vision()
@@ -1620,6 +1778,7 @@ class Game:
             layout = self.levels.load_sub_map(
                 self.maze, self.current_map_index, self, False
             )
+            self.audio.set_wind_active(self.levels.wind is not None)
             self.player.move_spawn(*checkpoint["spawn_position"])
             self.player.respawn()
             self.player.keys = list(checkpoint["keys"])
@@ -1630,12 +1789,14 @@ class Game:
             self.levels.reset_collected_heals(self.maze)
             self.current_map_index = 0
             layout = self.levels.load_sub_map(self.maze, 0, self, False)
+            self.audio.set_wind_active(self.levels.wind is not None)
             self.player.respawn()
 
         for enemy in self.levels.enemies(self.maze):
             enemy.reset()
         self._init_shadows_for_submap(self.current_map_index)
         self._resize_window(layout)
+        self.player.spawn_protected = True
         elapsed_ms = checkpoint["elapsed_ms"] if has_checkpoint else 0
         self.timer = pygame.time.get_ticks() - elapsed_ms
         self.seconds = round(elapsed_ms / 1000, 2)
@@ -1643,6 +1804,7 @@ class Game:
 
     def _handle_victory(self):
         self.player.keys = []
+        self.player.poisoned = False
         self.checkpoint = None
         self.level_start_spawn = None
         if self.audio.music_play :
@@ -1697,6 +1859,7 @@ class Game:
                 layout = self.levels.load_level(level_id, self)
             else:
                 layout = self.levels.load_sub_map(level_id, 0, self, True)
+            self.audio.set_wind_active(self.levels.wind is not None)
             self.level_start_spawn = tuple(self.player.respawn_pos)
             self._resize_window(layout)
 
@@ -1788,13 +1951,13 @@ class Game:
             130, self.music_label.centery + 75, self.assets["font_medium"], "SFX", (255, 255, 0)
         )
         self.debug_label = TextUI(
-            130, self.sfx_label.centery + 50, self.assets["font_medium"], "Debug mode", (255, 255, 0)
+            130, self.sfx_label.centery + 75, self.assets["font_medium"], "Debug", (255, 255, 0)
         )
         self.debug_mode_button = ButtonUI(
-            cx + 220, self.sfx_label.centery + 50, 160, 40, None
+            cx + 220, self.sfx_label.centery + 75, 160, 40, None
         )
         self.key_title = TextUI(
-            self.center_x, self.sfx_label.centery + 100, self.assets["font_medium"], "Key Bindings", (255, 255, 0)
+            self.center_x, self.debug_label.centery + 100, self.assets["font_medium"], "Key Bindings", (255, 255, 0)
         )
 
 
@@ -1833,6 +1996,7 @@ class Game:
         self.button_home         = ButtonUI(50, 50, 75, 75, a["home"])
         self.button_levels       = [ButtonUI(cx, cy, 400, 250, None) for _ in range(NB_LEVELS)]
         self.button_settings     = ButtonUI(self.width - 100, self.height - 100, 75, 75, a["settings"])
+        self.button_stats        = ButtonUI(self.button_settings.centerx - 100, self.button_settings.centery, 75, 75, a["stats"])
         self.button_music        = ButtonUI(cx - 250, cy - 75, 120, 120, a["music_on"])
 
         self.button_fps_arrow_left  = ButtonUI(cx + 100, self.fps_label.centery, 50, 50, a["left_arrow"])
@@ -1852,17 +2016,20 @@ class Game:
             self.button_vol_sfx_right.centerx - 125, self.button_vol_sfx_left.centery, self.assets["font_medium"], str(int(100*self.audio.sfx_vol))+" %", (255,255,255)
         )
 
-        right_col = self.fps_value.centerx
-        left_col = cx - 150
+        right_col = cx + 350
+        mid_col = cx + 50
+        left_col = cx - 250
         y_level = self.key_title.centery + 80
 
         self.button_key_bindings = {
             "up":     ButtonUI(left_col, y_level, 120, 50, None),
-            "down":   ButtonUI(right_col, y_level, 120, 50, None),
+            "down":   ButtonUI(mid_col, y_level, 120, 50, None),
             "left":   ButtonUI(left_col, y_level+80, 120, 50, None),
-            "right":  ButtonUI(right_col, y_level+80, 120, 50, None),
+            "right":  ButtonUI(mid_col, y_level+80, 120, 50, None),
             "reset":  ButtonUI(left_col, y_level+160, 120, 50, None),
-            "menu":   ButtonUI(right_col, y_level+160, 120, 50, None),
+            "menu":   ButtonUI(mid_col, y_level+160, 120, 50, None),
+            "mute":   ButtonUI(right_col, y_level, 120, 50, None),
+            "resume": ButtonUI(right_col, y_level+80, 120, 50, None),
         }
 
         self.button_reset_settings = ButtonUI(cx - 200, HEIGHT_SETTINGS-50, 100, 50, None)

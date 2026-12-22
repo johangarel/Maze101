@@ -11,3 +11,4 @@ class GameState(Enum):
     FRENCH_TUTORIAL  = auto()
     ENGLISH_TUTORIAL = auto()
     SETTINGS_MENU  = auto()
+    STATS_MENU     = auto()

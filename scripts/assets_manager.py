@@ -52,6 +52,7 @@ class AssetsManager:
             "torch": "Light.png",
             "real_torch": "real_torch.png",
             "settings":"settings.png",
+            "stats":"stats.png",
             "player":"player.png",
             "spawn":"_spawn.png",
             "enemy":"enemy.png",
@@ -59,7 +60,8 @@ class AssetsManager:
             "heal":"HEALTH.png",
             "speed":"SPEED.png",
             "_dynamic_wall": "_dynamic_wall.png",
-            "shield":"SHIELD.png"
+            "shield":"SHIELD.png",
+            "gift":"gift.png"
         }
         
         for key, filename in images.items():
@@ -155,6 +157,7 @@ class AssetsManager:
             "music_level42": "sounds/_level42.mp3",
             "music_level67" : "sounds/_level67.mp3",
             "music_level69" : "sounds/_level69.mp3",
+            "wind_background": "sounds/wind.mp3",
         }
         
         # Load sound effects
@@ -181,6 +184,10 @@ class AssetsManager:
             "sfx_shield": "sounds/sfx/sfx_shield.mp3",
             "sfx_heal": "sounds/sfx/sfx_heal.mp3",
             "sfx_speed": "sounds/sfx/sfx_speed.wav",
+            "sfx_poison": "sounds/sfx/sfx_poison.ogg",
+            "sfx_stun": "sounds/sfx/sfx_stun.ogg",
+            "sfx_damage": "sounds/sfx/sfx_damage.ogg",
+            "sfx_checkpoint": "sounds/sfx/sfx_checkpoint.ogg",
         }
         
         # Load all sound files

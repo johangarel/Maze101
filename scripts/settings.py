@@ -1,7 +1,7 @@
 
 WIDTH = 960
 HEIGHT = 740
-HEIGHT_SETTINGS = 840
+HEIGHT_SETTINGS = 890
 
 NB_LEVELS = 101
 TILE_SIZE = 40
@@ -37,6 +37,8 @@ SPEED_EFFECT = 200
 SPEED_TIME = 5.0
 
 SHIELD_TIME = 4.0
+GIFT_FREEZE_TIME = 5.0
+GIFT_POISON_DAMAGE = 2.0
 
 WALL_THICKNESS = 10
 
@@ -65,6 +67,7 @@ TUTORIAL_FR_TEXT = [
     "Reprendre : Espace (en pause)",
     "Recommencer le niveau : R (en pause)",
     "Changer le niveau dans le menu : Q/D",
+    "Allez dans les paramètres pour changer les touches !"
 ]
 
 TUTORIAL_EN_TEXT = [
@@ -74,6 +77,7 @@ TUTORIAL_EN_TEXT = [
     "Resume : Space (while paused)",
     "Restart level : R (while paused)",
     "Change level in menu : Q/D",
+    "Go to settings to change key bindings !"
 ]
 
 KEY_COLORS = {
@@ -109,9 +113,10 @@ KEY_BINDINGS_DEFAULT = {
     "down":   "K_s",
     "left":   "K_q",
     "right":  "K_d",
-    "music":  "K_e",
+    "mute":   "K_e",
     "reset":  "K_r",
     "menu":   "K_ESCAPE",
+    "resume": "K_SPACE",
 }
 
 INVICIBILITY_TIME = 1.0

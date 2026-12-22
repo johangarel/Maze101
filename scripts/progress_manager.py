@@ -10,6 +10,8 @@ def _default_save() -> dict:
     return {
         "music": True, 
         "total_stars": 0, 
+        "total_play_time": 0.0,
+        "total_deaths": 0,
         "levels": {},
         "music_vol": DEFAULT_MUSIC_VOL,
         "sfx_vol": DEFAULT_SFX_VOL,
@@ -21,8 +23,9 @@ def _default_save() -> dict:
             "left": pygame.K_q,
             "right": pygame.K_d,
             "reset": pygame.K_r,
-            "music": pygame.K_e,
-            "menu": pygame.K_ESCAPE
+            "mute": pygame.K_e,
+            "menu": pygame.K_ESCAPE,
+            "resume": pygame.K_SPACE,
         }
     }
 
@@ -56,11 +59,19 @@ class ProgressManager:
 
         # In-memory caches
         self.nb_stars: int = self._data["total_stars"]
+        self.total_play_time: float = float(self._data.get("total_play_time", 0.0))
+        self.total_deaths: int = int(self._data.get("total_deaths", 0))
         self.music_on: bool = self._data["music"]
         self.music_vol : float = self._data["music_vol"]
         self.sfx_vol : float = self._data["sfx_vol"]
         self.debug_mode: bool = self._data.get("debug_mode", False)
-        self.keys: dict = self._data.get("keys", _default_save()["keys"])
+        default_keys = _default_save()["keys"]
+        saved_keys = self._data.get("keys", {})
+        if "mute" not in saved_keys and "music" in saved_keys:
+            saved_keys = {**saved_keys, "mute": saved_keys["music"]}
+        self.keys: dict = {**default_keys, **saved_keys}
+        self.keys.pop("music", None)
+        self._data["keys"] = self.keys
 
         self.level_time: list = [None] * nb_levels
         self.reward_collected: list = [False] * nb_levels
@@ -85,6 +96,18 @@ class ProgressManager:
     # ------------------------------------------------------------------
     # Writing
     # ------------------------------------------------------------------
+
+    def add_play_time(self, seconds: float) -> None:
+        self.total_play_time += max(0.0, seconds)
+
+    def record_death(self) -> None:
+        self.total_deaths += 1
+        self.save_stats()
+
+    def save_stats(self) -> None:
+        self._data["total_play_time"] = self.total_play_time
+        self._data["total_deaths"] = self.total_deaths
+        save_game(self._data)
 
     def record_victory(self, maze_id: int, stars_earned: int, time_spent: float) -> bool:
         """
@@ -119,13 +142,13 @@ class ProgressManager:
             self._data["levels"][key] = {}
         self._data["levels"][key]["best_time"] = self.level_time[idx]
 
-        save_game(self._data)
+        self.save_stats()
         return new_record
 
     def save_music_pref(self, music_on: bool):
         self.music_on = music_on
         self._data["music"] = music_on
-        save_game(self._data)
+        self.save_stats()
     
     def save_settings(self, new_keys: dict, fps, music_vol, sfx_vol, debug_mode: bool):
         self.keys = new_keys
@@ -135,4 +158,4 @@ class ProgressManager:
         self._data["music_vol"] = music_vol
         self._data["sfx_vol"] = sfx_vol
         self._data["debug_mode"] = debug_mode
-        save_game(self._data)
+        self.save_stats()
