@@ -1638,7 +1638,6 @@ class Game:
                 map_index: set(positions)
                 for map_index, positions in self.levels.collected_heals.get(self.maze, {}).items()
             },
-            "elapsed_ms": max(0, pygame.time.get_ticks() - self.timer),
             "vision_radius": self.levels.vision_radius,
             "player_has_moved": self.player_has_moved,
         }
@@ -1753,6 +1752,7 @@ class Game:
         self.clock.tick()
 
     def _respawn(self, play_sound: bool = True):
+        elapsed_ms_at_death = max(0, pygame.time.get_ticks() - self.timer)
         if self.player.is_dead():
             self.progress.record_death()
         self.player_has_moved = False
@@ -1797,7 +1797,7 @@ class Game:
         self._init_shadows_for_submap(self.current_map_index)
         self._resize_window(layout)
         self.player.spawn_protected = True
-        elapsed_ms = checkpoint["elapsed_ms"] if has_checkpoint else 0
+        elapsed_ms = elapsed_ms_at_death if has_checkpoint else 0
         self.timer = pygame.time.get_ticks() - elapsed_ms
         self.seconds = round(elapsed_ms / 1000, 2)
         self.clock.tick()
